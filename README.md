@@ -40,6 +40,7 @@ On the official benchmarks run so far, accuracy reproduces the official model-ca
 | LiveCodeBench v6 (131 problems x 3) | 92.1 % | 91.9 |
 | SWE-bench Multilingual (300 tasks) | 80.0 % | 81.0 |
 | DeepSWE 1.1 (113 tasks) | 61.1 % | 58.7 |
+| NL2RepoBench (104 tasks) | 50.8 | 48.1 |
 
 The other benchmarks on the official model card have **not been run yet**. Methods, and the code revisions these runs
 used, are in [Evaluation results](#evaluation-results-accuracy).
@@ -247,8 +248,8 @@ prompt on every turn (12 of 12 turns). Ours resumes each session from its saved 
 
 ## Evaluation results (accuracy)
 
-GPQA Diamond, LiveCodeBench and SWE-bench Multilingual used **earlier revisions of this code** and were **not re-run on
-this commit**. DeepSWE ran on this commit's code.
+GPQA Diamond, LiveCodeBench, SWE-bench Multilingual and DeepSWE used **earlier revisions of this code** and were **not
+re-run on this commit**. NL2RepoBench ran on this commit's code.
 
 - **MTP and greedy output.** MTP verification keeps greedy output bitwise identical to plain decode; the production
   gates measure this.
@@ -261,6 +262,7 @@ this commit**. DeepSWE ran on this commit's code.
 | LiveCodeBench v6, problems dated 2025-02-01 .. 2025-05-01, 131 problems x n = 3 = 393 samples | 92.11 % pass@1 | 91.9 |
 | SWE-bench Multilingual, 300 tasks | 80.0 % (240/300) | 81.0 |
 | DeepSWE 1.1, 113 tasks | 61.1 % (69/113), SE +/-4.6 | 58.7 (best of its Claude Code and mini-SWE-agent runs) |
+| NL2RepoBench, 104 tasks | 50.83 mean score, SE +/-3.4 (44.57 with the install commands run fully offline) | 48.1 |
 | GSM8K-64 (FN's `tools/benchmark.py`, greedy) | 89.1 % (57/64); FN 89.1 % on the same set | n/a |
 
 ### Method
@@ -288,6 +290,20 @@ this commit**. DeepSWE ran on this commit's code.
   - 12 of 113 tasks reached the 262K context limit and were graded on the work committed by then. One verifier timeout
     counts as unresolved.
   - The reference solutions pass 112 of 113 tasks in this setup; the score is still over 113.
+- **NL2RepoBench:**
+  - Claude Code CLI as the agent, one session per task, inside the task's container with networking disabled; the model
+    is reached through a local proxy. Commands that install packages or fetch code are denied. Long-context mode (262K);
+    the server's default sampling; limits of 500 turns and 3 hours per task; 2 tasks at a time.
+  - Score = mean over the 104 tasks of the fraction of each task's tests that pass, from the benchmark's own test
+    commands, in a separate container without network.
+  - **Headline (50.83):** the test environment's `pip install` steps resolve against a read-only local copy of the
+    needed PyPI packages (mostly build backends), because the containers have no network. Run fully offline, many
+    install steps fail before any test runs and the score is 44.57; the reference solutions of 10 sampled tasks score
+    0.983 with the local packages and 0.791 fully offline.
+  - Without the 4 tasks whose tests mostly pass on an empty workspace (91-100 %), the mean is 50.58; the model's result
+    is below that empty baseline on all 4, so they do not inflate the score.
+  - 8 sessions ended early (the model stopped without a tool call, fell into a repetition loop, or emitted a tool call
+    the parser did not accept); they are scored on the work present at that point. 2 sessions hit the 3-hour limit.
 - **GSM8K-64:** run on the production revision of the comparison above.
 
 ## How to run
